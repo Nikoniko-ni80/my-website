@@ -588,6 +588,14 @@ class AiConversation(Base):
     # onupdate: 每次改这一行, 数据库自动刷新这个时间
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    # ---------- 上下文压缩 (长对话用) ----------
+    # 聊久了, 早期消息不可能每次都带; 把它们压成一段摘要存在这里。
+    # 拼 prompt 时: 系统提示词 + 【摘要】 + 最近 N 条原文
+    summary = Column(Text, default="", nullable=False)
+    # 已经压缩到哪条消息了 (summary_until_id 之前的都不用再带)
+    # 用 id 而不是时间: id 严格递增, 不会因为同一秒插入而乱序
+    summary_until_id = Column(Integer, default=0, nullable=False)
+
 
 class AiMessage(Base):
     """会话里的一条消息"""

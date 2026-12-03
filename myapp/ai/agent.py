@@ -197,6 +197,8 @@ def run_tool(name: str, args, kwargs) -> str:
 
     try:
         return func(*args, **kwargs)
+#     *args：把列表拆成一个个位置参数
+#    **kwargs：把字典拆成一个个“名字=值”
     except TypeError as exc:
         # 参数个数或名字对不上, 通常是模型自己写错了
         logger.warning("工具参数不匹配 name=%s args=%s kwargs=%s: %s", name, args, kwargs, exc)
@@ -218,7 +220,7 @@ async def run_agent(messages: list[dict]):
       {"type": "delta",    "content": 最终答案的碎片}
       {"type": "error",    "message": 人话}
     """
-    for round_no in range(1, MAX_ROUNDS + 1):
+    for round_no in range(1, MAX_ROUNDS + 1):#五次循环
         logger.info("agent round %s", round_no)
 
         output_parts = []

@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from ai.agent import run_agent
+from ai.memory import maybe_refresh_summary
 from ai.client import AIError, chat_stream
 from ai.tools import list_tool_help_2
 from cache import redis_client
@@ -311,7 +312,15 @@ async def chat_in_conversation(
     db.add(user_msg)
     db.commit()
 
-    # ---------- ② 取最近几条历史, 拼成要发给模型的消息 ----------
+    # ---------- ② 长对话先压缩: 把较早的消息压成摘要 ----------
+    # 只在攒够一批时才真的调模型, 平时几乎无开销
+    summary = await maybe_refresh_summary(conv, db)
+
+    system_content = SYSTEM_PROMPT
+    if summary:
+        system_content = system_content + "\n\n【之前的对话摘要】\n" + summary
+
+    # ---------- ③ 取最近几条历史, 拼成要发给模型的消息 ----------
     rows = (
         db.query(AiMessage)
         .filter(AiMessage.conversation_id == conv.id)
@@ -321,11 +330,11 @@ async def chat_in_conversation(
     )
     rows.reverse()
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": system_content}]
     for m in rows:
         messages.append({"role": m.role, "content": m.content})
 
-    # ---------- ③ 跑 agent 循环 + 存 AI 的回答 ----------
+    # ---------- ④ 跑 agent 循环 + 存 AI 的回答 ----------
     # 跟以前不一样: 以前只调一次模型, 现在交给 run_agent,
     # 它会自己判断"要不要查工具、查到之后要不要再想一轮"。
     async def event_stream():
